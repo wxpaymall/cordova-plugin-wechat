@@ -169,6 +169,7 @@
         </config-file>
 
         <source-file src="src/android/Wechat.java" target-dir="src/xu/li/cordova/wechat" />
+        <source-file src="src/android/LegacyPayOnlyContext.java" target-dir="src/xu/li/cordova/wechat" />
         <source-file src="src/android/Util.java" target-dir="src/xu/li/cordova/wechat" />
 
         <!-- PaySDK 承接支付，作为 Maven 坐标声明在 android-build.gradle 里，本仓库不再存放 AAR。
