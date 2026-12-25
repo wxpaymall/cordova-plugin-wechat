@@ -50,7 +50,7 @@ if (paysdkVersion.endsWith('-SNAPSHOT') || opensdkVersion.endsWith('-SNAPSHOT'))
 }
 
 dependencies {
-    // 分享、授权、小程序、业务视图以及 UAT 指定 opensdk/opensdk_legacy 时的支付均走 OpenSDK。
+    // 分享、授权、小程序、业务视图以及 UAT 指定 opensdk/opensdk_newpay 时的支付均走 OpenSDK。
     // 默认 '+' 从 wechat-releases 与 mavenCentral 聚合最新正式版（当前为 6.8.45），也可通过
     // -PopensdkVersion=x.y.z 显式锁定版本。
     implementation "com.tencent.mm.opensdk:wechat-sdk-android:${opensdkVersion}"

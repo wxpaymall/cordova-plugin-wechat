@@ -6,10 +6,11 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 
 /**
- * UAT 专用 {@link ContextWrapper}：当下单参数指定 {@code uat_wxpaymall_apppay_sdk=opensdk_legacy} 时，
+ * UAT 专用 {@link ContextWrapper}：当下单参数指定 {@code uat_wxpaymall_apppay_sdk=opensdk} 时，
  * 仅在 OpenSDK {@code PayNewPayEntryProbe} 探测微信 {@code :pay} 独立进程入口时抛出
- * {@link PackageManager.NameNotFoundException}，迫使正式版 OpenSDK 6.8.45 自动回退原生 legacy 主进程通道。
- * 其余所有 {@link PackageManager} 查询（含验签、安装态检查、legacy 入口读取）原样透传给真实委托。
+ * {@link PackageManager.NameNotFoundException}，迫使正式版 OpenSDK 6.8.45+ 自动回退原生 legacy 主进程通道
+ * （向前兼容存量 UAT 语义）。其余所有 {@link PackageManager} 查询（含验签、安装态检查、legacy 入口读取）
+ * 原样透传给真实委托。
  */
 final class LegacyPayOnlyContext extends ContextWrapper {
 
@@ -118,13 +119,13 @@ final class LegacyPayOnlyContext extends ContextWrapper {
             if (arg0 != null && WXAPP_PACKAGE_NAME.equals(arg0.getPackageName())) {
                 String cls = arg0.getClassName();
                 if (cls != null && cls.endsWith(DEFAULT_PAY_ENTRY_SUFFIX)) {
-                    throw new NameNotFoundException("Forced opensdk_legacy by UAT: " + arg0);
+                    throw new NameNotFoundException("Forced opensdk legacy by UAT: " + arg0);
                 }
             }
             ActivityInfo info = delegate.getActivityInfo(arg0, arg1);
             if (arg0 != null && WXAPP_PACKAGE_NAME.equals(arg0.getPackageName())
                     && info != null && WX_PAY_PROCESS.equals(info.processName)) {
-                throw new NameNotFoundException("Forced opensdk_legacy (:pay) by UAT: " + arg0);
+                throw new NameNotFoundException("Forced opensdk legacy (:pay) by UAT: " + arg0);
             }
             return info;
         }

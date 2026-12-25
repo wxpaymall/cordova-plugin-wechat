@@ -119,9 +119,11 @@ public class Wechat extends CordovaPlugin {
     /**
      * UAT 要在同一批用例里覆盖多条支付链路，由平台下发的下单参数逐笔指定本次用哪个 SDK 发起。
      *
-     * <p>只有显式传 {@code opensdk}（走 OpenSDK 默认策略，6.8.45+ 在 Android 12+ &amp; 微信 &gt;= 8.0.80
-     * 上默认走独立进程）或 {@code opensdk_legacy}（强制走 OpenSDK 主进程 legacy 通道）才切到 OpenSDK，
-     * 缺失与未知值一律走 PaySDK——商城仍是商户接入的对照组，不带这个参数时代码路径与没有这个开关时逐字一致。
+     * <p>向前兼容存量 UAT：显式传 {@code opensdk} 仍保持走 OpenSDK 主进程 legacy 通道（在 OpenSDK
+     * 6.8.45+ 上通过 {@link LegacyPayOnlyContext} 屏蔽 {@code :pay} 探测）；显式传
+     * {@code opensdk_newpay} 走 OpenSDK 默认策略（6.8.45+ 在 Android 12+ &amp; 微信 &gt;= 8.0.80
+     * 上优先走 {@code :pay} 独立进程）；缺失与未知值一律走 PaySDK——商城仍是商户接入的对照组，
+     * 不带这个参数时代码路径与没有这个开关时逐字一致。
      *
      * <p>真实 UAT 下单回的是 {@code mmpay.fun://openview?urlb64=...}，H5 再调
      * {@code sendPaymentRequest} 时 JSON 里没有这个键。脚本把开关挂在 scheme 的 query 上，
@@ -131,7 +133,7 @@ public class Wechat extends CordovaPlugin {
      */
     public static final String KEY_UAT_APPPAY_SDK = "uat_wxpaymall_apppay_sdk";
     public static final String APPPAY_SDK_OPENSDK = "opensdk";
-    public static final String APPPAY_SDK_OPENSDK_LEGACY = "opensdk_legacy";
+    public static final String APPPAY_SDK_OPENSDK_NEWPAY = "opensdk_newpay";
 
     public static final int TYPE_WECHAT_SHARING_APP = 1;
     public static final int TYPE_WECHAT_SHARING_EMOTION = 2;
@@ -327,9 +329,9 @@ public class Wechat extends CordovaPlugin {
     }
 
     /**
-     * UAT 指定 {@link #APPPAY_SDK_OPENSDK_LEGACY} 时使用的独立 {@link IWXAPI} 实例：
-     * 通过 {@link LegacyPayOnlyContext} 屏蔽微信 {@code :pay} 独立进程入口探测，迫使 OpenSDK 6.8.45
-     * 自动回退原生主进程 legacy 通道，不影响常规 {@link #wxAPI} 实例。
+     * UAT 指定 {@link #APPPAY_SDK_OPENSDK} 时使用的独立 {@link IWXAPI} 实例：
+     * 通过 {@link LegacyPayOnlyContext} 屏蔽微信 {@code :pay} 独立进程入口探测，迫使 OpenSDK 6.8.45+
+     * 自动回退原生主进程 legacy 通道（向前兼容存量 UAT 语义），不影响常规 {@link #wxAPI} 实例。
      */
     public static IWXAPI getLegacyWxAPI(Context ctx) {
         if (legacyWxAPI == null) {
@@ -553,13 +555,14 @@ public class Wechat extends CordovaPlugin {
             return true;
         }
 
-        // 只有精确等于 opensdk / opensdk_legacy 才走 OpenSDK，其它（没配 / paysdk / 拼错）一律 PaySDK。
+        // opensdk 保持走 OpenSDK 主进程 legacy 通道（兼容存量 UAT），opensdk_newpay 走 OpenSDK 默认（:pay 独立进程），
+        // 其它（没配 / paysdk / 拼错）一律 PaySDK。
         String uatAppPaySdk = resolveUatAppPaySdk(params);
         if (APPPAY_SDK_OPENSDK.equals(uatAppPaySdk)) {
-            return sendPaymentRequestByOpenSdk(params, callbackContext, false);
-        }
-        if (APPPAY_SDK_OPENSDK_LEGACY.equals(uatAppPaySdk)) {
             return sendPaymentRequestByOpenSdk(params, callbackContext, true);
+        }
+        if (APPPAY_SDK_OPENSDK_NEWPAY.equals(uatAppPaySdk)) {
+            return sendPaymentRequestByOpenSdk(params, callbackContext, false);
         }
 
         final AppPayRequest req;
@@ -640,7 +643,7 @@ public class Wechat extends CordovaPlugin {
         final IWXAPI api = forceLegacy
                 ? getLegacyWxAPI(cordova.getActivity())
                 : getWxAPI(cordova.getActivity());
-        final String modeLabel = forceLegacy ? "OpenSDK (legacy)" : "OpenSDK";
+        final String modeLabel = forceLegacy ? "OpenSDK (legacy)" : "OpenSDK (newpay)";
 
         if (api != null && api.sendReq(req)) {
             Log.i(TAG, "Payment request has been sent successfully by " + modeLabel + ".");
